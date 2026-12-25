@@ -35,7 +35,7 @@ if (-not $NoAgent) {
 }
 
 # Create the user's config with defaults (never replaces an existing one).
-$script = Get-ChildItem $src -Recurse -Filter vedit.py | Select-Object -First 1
+$script = Get-ChildItem (Join-Path $src "skills") -Recurse -Filter *.py | Where-Object { $_.Directory.Name -eq "scripts" } | Select-Object -First 1
 if ($script) {
     $py = if (Get-Command python -ErrorAction SilentlyContinue) { "python" } else { "py" }
     & $py $script.FullName config init | Out-Null
@@ -44,4 +44,4 @@ if ($script) {
 
 Write-Host ""
 Write-Host "Done. Start it with:  kiro-cli chat --agent $Power"
-Write-Host "Or in any Kiro chat, mention a keyword such as 'video' or 'ffmpeg'."
+Write-Host "Or mention one of the power's keywords (see $Power\plugin.json) in any Kiro chat."

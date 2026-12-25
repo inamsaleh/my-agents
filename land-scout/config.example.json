@@ -1,0 +1,26 @@
+{
+  "output_dir": null,
+  "formats": [
+    "md",
+    "json"
+  ],
+  "timeout_seconds": 30,
+  "retries": 2,
+  "census_api_key": null,
+  "acs_year": 2023,
+  "checks": {
+    "flood": true,
+    "wetlands": true,
+    "soils": true,
+    "slope": true,
+    "superfund": true,
+    "epa_facilities": true,
+    "demographics": true
+  },
+  "wetlands_radius_m": 150,
+  "slope_sample_m": 30,
+  "slope_warn_percent": 15,
+  "slope_bad_percent": 25,
+  "superfund_radius_km": 5,
+  "epa_facilities_radius_miles": 1
+}

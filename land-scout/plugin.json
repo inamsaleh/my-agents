@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "land-scout",
+  "version": "1.0.0",
+  "description": "Screen US land before you buy or build: give an address or map pin and get a report on flood zone, wetlands, soils and septic suitability, slope, Superfund sites, nearby EPA-regulated facilities and demographics from free government data, plus the county links for zoning, title and utilities.",
+  "author": {
+    "name": "Inams"
+  },
+  "keywords": [
+    "land",
+    "parcel",
+    "lot",
+    "acreage",
+    "buy land",
+    "build a house",
+    "zoning",
+    "flood zone",
+    "wetlands",
+    "perc test",
+    "septic",
+    "soil survey",
+    "due diligence",
+    "site selection",
+    "land development"
+  ],
+  "license": "MIT"
+}

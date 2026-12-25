@@ -5,6 +5,9 @@ Kiro powers and agents you can install and configure. Each folder with a `plugin
 | Power | What it does | Needs |
 |---|---|---|
 | [video-editor](video-editor/) | Trims, joins, compresses and adds subtitles to videos. Also changes speed, handles audio, makes GIFs and thumbnails, and exports for YouTube, Shorts, TikTok and Instagram. | Python 3.8+, ffmpeg |
+| [land-scout](land-scout/) | Screens US land before you buy or build. Give it an address or a map pin and it reports the flood zone, wetlands, soils and septic suitability, slope, Superfund sites, nearby EPA-regulated facilities and demographics, using free government data. It also lists the county links for zoning, title and utilities. | Python 3.8+, internet |
+
+To install a power other than `video-editor`, put its name in the install commands below, e.g. `.\install.ps1 -Power land-scout` or `./install.sh land-scout`.
 
 ## Install
 

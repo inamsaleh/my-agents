@@ -32,7 +32,7 @@ if [ "$NO_AGENT" -eq 0 ] && [ -f "$REPO/agents/$POWER.json" ]; then
   fi
 fi
 
-SCRIPT="$(find "$SRC" -name vedit.py | head -n 1)"
+SCRIPT="$(find "$SRC/skills" -path "*/scripts/*.py" | head -n 1)"
 if [ -n "$SCRIPT" ]; then
   PY="$(command -v python3 || command -v python)"
   "$PY" "$SCRIPT" config init >/dev/null
@@ -41,4 +41,4 @@ fi
 
 echo
 echo "Done. Start it with:  kiro-cli chat --agent $POWER"
-echo "Or in any Kiro chat, mention a keyword such as 'video' or 'ffmpeg'."
+echo "Or mention one of the power's keywords (see $POWER/plugin.json) in any Kiro chat."
