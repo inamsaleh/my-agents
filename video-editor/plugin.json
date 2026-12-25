@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "video-editor",
+  "version": "1.0.0",
+  "description": "Edit videos with ffmpeg: trim, join, compress, burn in subtitles, change speed, extract audio, make GIFs and thumbnails, and export for YouTube, Shorts, TikTok and Instagram. Settings and presets live in a config file you can change.",
+  "author": {
+    "name": "Inams"
+  },
+  "keywords": [
+    "video",
+    "ffmpeg",
+    "trim video",
+    "cut video",
+    "join clips",
+    "merge videos",
+    "compress video",
+    "subtitles",
+    "captions",
+    "srt",
+    "youtube",
+    "shorts",
+    "tiktok",
+    "reels",
+    "gif",
+    "thumbnail",
+    "mp4"
+  ],
+  "license": "MIT"
+}

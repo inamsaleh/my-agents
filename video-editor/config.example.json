@@ -1,0 +1,89 @@
+{
+  "ffmpeg_path": "ffmpeg",
+  "ffprobe_path": "ffprobe",
+  "output_dir": null,
+  "overwrite": false,
+  "video": {
+    "codec": "libx264",
+    "crf": 20,
+    "preset": "medium",
+    "pix_fmt": "yuv420p"
+  },
+  "audio": {
+    "codec": "aac",
+    "bitrate": "192k",
+    "sample_rate": 48000
+  },
+  "subtitles": {
+    "font": "Arial",
+    "font_size": 24,
+    "primary_color": "&H00FFFFFF",
+    "outline_color": "&H00000000",
+    "outline": 2,
+    "margin_v": 40
+  },
+  "gif": {
+    "fps": 12,
+    "width": 480
+  },
+  "presets": {
+    "youtube-1080p": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "fit": "pad",
+      "crf": 20
+    },
+    "youtube-4k": {
+      "width": 3840,
+      "height": 2160,
+      "fps": 30,
+      "fit": "pad",
+      "crf": 18
+    },
+    "shorts": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "fit": "blur",
+      "crf": 21,
+      "max_duration": 60
+    },
+    "tiktok": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "fit": "blur",
+      "crf": 21
+    },
+    "instagram-reel": {
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "fit": "blur",
+      "crf": 21,
+      "max_duration": 90
+    },
+    "instagram-square": {
+      "width": 1080,
+      "height": 1080,
+      "fps": 30,
+      "fit": "crop",
+      "crf": 21
+    },
+    "twitter": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "fit": "pad",
+      "crf": 23
+    },
+    "web-720p": {
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "fit": "pad",
+      "crf": 24
+    }
+  }
+}
