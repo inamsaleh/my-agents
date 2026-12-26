@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "secure-coder",
+  "version": "1.0.0",
+  "description": "Write secure code and find and fix vulnerabilities: OWASP/CWE-based coding rules plus a scanner that merges built-in rules with Semgrep, Bandit, Gitleaks, pip-audit and npm audit. Fixes are proposed one at a time and applied only after you approve each one.",
+  "author": {
+    "name": "Inams"
+  },
+  "keywords": [
+    "security",
+    "secure coding",
+    "vulnerability",
+    "vulnerabilities",
+    "security review",
+    "code review",
+    "owasp",
+    "cwe",
+    "sql injection",
+    "xss",
+    "secrets",
+    "hardcoded password",
+    "api key leak",
+    "semgrep",
+    "bandit",
+    "gitleaks",
+    "dependency audit",
+    "cve"
+  ],
+  "license": "MIT"
+}

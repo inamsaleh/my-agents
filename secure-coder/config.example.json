@@ -1,0 +1,46 @@
+{
+  "output_dir": null,
+  "formats": [
+    "md",
+    "json"
+  ],
+  "min_severity": "low",
+  "scanners": {
+    "builtin": true,
+    "semgrep": true,
+    "bandit": true,
+    "gitleaks": true,
+    "pip_audit": true,
+    "npm_audit": true
+  },
+  "semgrep_configs": [
+    "p/default"
+  ],
+  "ignore_paths": [
+    ".git",
+    "node_modules",
+    "venv",
+    ".venv",
+    "env",
+    "__pycache__",
+    "dist",
+    "build",
+    "target",
+    "vendor",
+    ".next",
+    ".nuxt",
+    "coverage",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+    "*.min.js",
+    "*.map",
+    "security-report-*"
+  ],
+  "suppress": [
+    "B403-*",
+    "B404-*"
+  ],
+  "timeout_seconds": 600,
+  "max_file_kb": 1024
+}
