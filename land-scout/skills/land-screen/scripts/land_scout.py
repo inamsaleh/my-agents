@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 DEFAULT_CONFIG: dict = {
     "output_dir": None,            # null = current folder
@@ -914,27 +914,46 @@ def slug(text: str) -> str:
 
 # ------------------------------------------------------------------ commands
 
+def folder_name(text, fallback: str) -> str:
+    """Readable, Windows-safe folder name ("Prince William County" stays as is)."""
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", str(text or "")).strip(" .")
+    s = re.sub(r"\s+", " ", s)
+    return s[:80] or fallback
+
+
+def report_folder(root: Path, loc: dict, name: str | None) -> Path:
+    """<root>/<State>/<County>/<property>/<YYYY-MM-DD>/"""
+    if name:
+        prop = slug(name)
+    elif loc.get("matched_address"):
+        prop = slug(loc["matched_address"].split(",")[0])
+    else:
+        prop = slug(f"pin {loc['lat']:.5f} {loc['lon']:.5f}")
+    return (root / folder_name(loc.get("state"), "Unknown state") / folder_name(loc.get("county"), "Unknown county")
+            / prop / dt.date.today().isoformat())
+
+
 def cmd_report(cfg, args, *_):
     rep = build_report(cfg, args.query, args.lat, args.lon, args.only)
     loc = rep["location"]
-    base = slug(loc.get("matched_address") or loc.get("input") or f"{loc['lat']}_{loc['lon']}")
-    folder = Path(args.output_dir or cfg.get("output_dir") or ".").expanduser().resolve()
+    root = Path(args.output_dir or cfg.get("output_dir") or ".").expanduser().resolve()
+    folder = report_folder(root, loc, args.name)
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = dt.date.today().isoformat()
-    files = {}
+    files = {"folder": str(folder)}
     formats = args.format or cfg["formats"]
     if "md" in formats:
-        p = folder / f"land-{base}-{stamp}.md"
+        p = folder / "report.md"
         p.write_text(to_markdown(rep), encoding="utf-8")
         files["markdown"] = str(p)
     if "json" in formats:
-        p = folder / f"land-{base}-{stamp}.json"
+        p = folder / "report.json"
         p.write_text(json.dumps(rep, indent=2, ensure_ascii=False), encoding="utf-8")
         files["json"] = str(p)
     if "html" in formats:
-        p = folder / f"land-{base}-{stamp}.html"
+        p = folder / "report.html"
         p.write_text(to_html(rep), encoding="utf-8")
         files["html"] = str(p)
+    files["followup"] = str(folder / "followup.json")   # where the agent writes its research
     if args.print:
         print(to_markdown(rep))
     return {"ok": True, "files": files, "location": loc, "verdict": rep["verdict"], "counts": rep["counts"],
@@ -959,8 +978,9 @@ def cmd_html(cfg, args, *_):
     for k, r in rep["checks"].items():   # reports written before sources were recorded
         r.setdefault("source", SOURCES.get(k))
     fu = None
-    if args.followup:
-        fu = _read_json(args.followup, "follow-up JSON")
+    fu_path = args.followup or (str(rep_path.parent / "followup.json") if (rep_path.parent / "followup.json").is_file() else None)
+    if fu_path:
+        fu = _read_json(fu_path, "follow-up JSON")
         errors = validate_followup(fu)
         if errors:
             return {"ok": False, "error": "follow-up has findings without sources or with missing fields; fix them and re-run",
@@ -1030,13 +1050,16 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--lon", type=float)
     r.add_argument("--only", nargs="+", choices=list(CHECKS), help="run only these checks")
     r.add_argument("--format", nargs="+", choices=["md", "json", "html"], help="report files to write (default from config)")
-    r.add_argument("--output-dir", help="where to write the report (default from config, else current folder)")
+    r.add_argument("--output-dir", help="root folder for reports (default from config, else current folder); "
+                                        "files go in <root>/<State>/<County>/<property>/<date>/")
+    r.add_argument("--name", help="property folder name, e.g. the parcel's site address (default: matched address or pin)")
     r.add_argument("--print", action="store_true", help="also print the Markdown report")
     r.set_defaults(fn=cmd_report)
 
     h = sub.add_parser("html", help="build the final HTML report from a report JSON plus the agent's follow-up JSON")
     h.add_argument("report", help="report .json written by `report`")
-    h.add_argument("--followup", help="follow-up research JSON; every finding must cite a source")
+    h.add_argument("--followup", help="follow-up research JSON; every finding must cite a source "
+                                      "(default: followup.json next to the report, if present)")
     h.add_argument("--out", help="output .html path (default: next to the report JSON)")
     h.set_defaults(fn=cmd_html)
 

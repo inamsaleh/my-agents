@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Python 3.8+ and internet access
 metadata:
   author: Inams
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Land screening with land_scout.py
@@ -30,7 +30,10 @@ python land_scout.py report "<address or lat, lon>"
 
 Options:
 - `--only flood wetlands soils slope superfund epa_facilities demographics`: run only some checks
-- `--output-dir <folder>`: where to save `land-<name>-<date>.md` and `.json`
+- `--output-dir <folder>`: the reports root folder (default from config)
+- `--name "<site address>"`: the property folder name. Use the parcel's site address once Step 2b has confirmed it.
+
+Reports are filed as `<root>\<State>\<County>\<property>\<YYYY-MM-DD>\` with `report.html`, `report.json`, `report.md` and `followup.json`. The script returns the folder and every file path in `files`. A second run for the same property on the same day replaces that day's files.
 - `--format md json html`: which files to write. Always include `json`, because the final HTML is built from it.
 - `--print`: also print the Markdown report
 
@@ -46,8 +49,10 @@ Address geocoders often put the point on the street or on a neighbor's lot. Befo
 2. Compare the result with what the user gave you:
    - **Address given:** the parcel's site address must match it (same house number and street).
    - **Map pin given:** the parcel at the pin must be the one the user means. If they also named an address or parcel ID, check that it matches.
-3. If they don't match, search the parcel layer for the user's address or parcel ID. Pick a point well inside that parcel: the planned building site if the user named one, otherwise an interior point away from the edges (a label point, or the centroid if it falls inside the parcel). Re-run Step 2 with `report "<lat>, <lon>"` and use only the new report.
+3. If they don't match, search the parcel layer for the user's address or parcel ID. Pick a point well inside that parcel: the planned building site if the user named one, otherwise an interior point away from the edges (a label point, or the centroid if it falls inside the parcel). Re-run Step 2 with `report "<lat>, <lon>" --name "<parcel site address>"` and use only the new report.
 4. If you can't find the county parcel data, say so, give the user the parcel viewer link, and ask them to confirm the spot with a map pin before you rely on the point checks.
+
+5. If the first run was filed under the wrong property name, tell the user that folder's path and that it describes the wrong lot. Delete it only if they agree.
 
 Tell the user which parcel the report describes (parcel ID, site address, acreage). If you moved the point, say so and explain why. Do the Step 4 lookups for the confirmed parcel.
 
@@ -137,7 +142,7 @@ Record the results in the follow-up JSON described below, grouped as above. In t
 
 The HTML file is the deliverable. Every review ends with it.
 
-1. Write the follow-up research to `<report name>-followup.json` next to the report `.json`, in this shape:
+1. Write the follow-up research to `followup.json` in the report's folder (the `files.followup` path from Step 2), in this shape:
 
 ```json
 {
@@ -161,8 +166,10 @@ The HTML file is the deliverable. Every review ends with it.
 2. Run:
 
 ```
-python land_scout.py html "<report>.json" --followup "<report>-followup.json"
+python land_scout.py html "<report folder>\report.json"
 ```
+
+   It picks up `followup.json` from the same folder and overwrites `report.html` there.
 
 3. If it returns `"ok": false`, fix every line in `problems` and run it again. Don't hand the user a report it rejected.
 4. Give the user the path of the `.html` file.
@@ -192,7 +199,7 @@ python land_scout.py config init
 ```
 
 These keys live in `~/.kiro/land-scout/config.json`. Any key you leave out uses the default.
-- `output_dir`: folder for reports (`null` means the current folder)
+- `output_dir`: reports root folder (`null` means the current folder). Reports go in `<State>\<County>\<property>\<date>\` under it.
 - `formats`: `["md", "json", "html"]`
 - `census_api_key`: free key from api.census.gov/data/key_signup.html, used by the demographics check (or set the `CENSUS_API_KEY` env variable)
 - `acs_year`: Census survey year
