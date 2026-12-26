@@ -14,7 +14,7 @@ Give it an address, or a map pin for raw land. It pulls free government data and
 | EPA-regulated facilities nearby | EPA ECHO |
 | Population, income, home values | Census ACS (needs a free API key) |
 
-Zoning, title, utilities, protected species and historic sites have no single national source. For those, the report gives a link to the county or agency for each one. In Kiro, the agent can look them up for you.
+Zoning, title, utilities, protected species and historic sites have no single national source. For those, the report gives a link to the county or agency for each one. In Kiro, the agent looks up these and every other public record it can find for the parcel, from official sources, after every report.
 
 ## Install
 

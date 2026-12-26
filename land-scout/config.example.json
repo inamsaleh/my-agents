@@ -1,9 +1,6 @@
 {
   "output_dir": null,
-  "formats": [
-    "md",
-    "json"
-  ],
+  "formats": ["md", "json", "html"],
   "timeout_seconds": 30,
   "retries": 2,
   "census_api_key": null,

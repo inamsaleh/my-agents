@@ -14,7 +14,7 @@ This power screens a piece of US land for problems before someone buys it or bui
 
 ## What it can't check
 
-Zoning, title, deed restrictions, road access, utility availability, protected species and historic sites don't have one national source. The report lists the county or agency links for each. You can then use web search or fetch to look them up for the user's county.
+Zoning, title, deed restrictions, road access, utility availability, protected species and historic sites don't have one national source. The report lists the county or agency links for each. After every report, the agent looks up every other public record it can for the parcel (tax and land records, zoning and overlays, nearby development, road access, utilities, protected species, historic sites, easements, pipelines, hazard ratings, schools) from official sources, and adds the results to the report.
 
 ## Where to start
 

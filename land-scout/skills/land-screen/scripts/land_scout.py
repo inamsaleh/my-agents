@@ -32,11 +32,11 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 DEFAULT_CONFIG: dict = {
     "output_dir": None,            # null = current folder
-    "formats": ["md", "json"],     # report files to write
+    "formats": ["md", "json", "html"],  # report files to write
     "timeout_seconds": 30,
     "retries": 2,
     "census_api_key": None,        # optional; or set the CENSUS_API_KEY env variable
@@ -519,6 +519,26 @@ CHECKS = {
     "demographics": ("Area demographics (Census)", check_demographics),
 }
 
+# Where each automated result comes from: the agency page a reader can open, and the service the script queried.
+SOURCES = {
+    "location": {"title": "US Census Bureau Geocoder", "url": "https://geocoding.geo.census.gov/geocoder/",
+                 "endpoint": GEOCODER},
+    "flood": {"title": "FEMA National Flood Hazard Layer", "url": "https://www.fema.gov/flood-maps/national-flood-hazard-layer",
+              "endpoint": "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer"},
+    "wetlands": {"title": "USFWS National Wetlands Inventory", "url": "https://www.fws.gov/program/national-wetlands-inventory",
+                 "endpoint": NWI},
+    "soils": {"title": "USDA NRCS Soil Data Access (SSURGO)", "url": "https://sdmdataaccess.sc.egov.usda.gov/",
+              "endpoint": SDA},
+    "slope": {"title": "USGS 3DEP Elevation Point Query Service", "url": "https://epqs.nationalmap.gov/v1/docs",
+              "endpoint": EPQS},
+    "superfund": {"title": "EPA Superfund National Priorities List sites", "url": "https://www.epa.gov/superfund/search-superfund-sites-where-you-live",
+                  "endpoint": NPL},
+    "epa_facilities": {"title": "EPA Enforcement and Compliance History Online (ECHO)", "url": "https://echo.epa.gov/",
+                       "endpoint": ECHO},
+    "demographics": {"title": "US Census Bureau American Community Survey 5-year estimates",
+                     "url": "https://www.census.gov/programs-surveys/acs", "endpoint": "https://api.census.gov/data"},
+}
+
 
 # ------------------------------------------------------------------ links / manual checks
 
@@ -555,6 +575,31 @@ def manual_links(loc: dict) -> list[dict]:
          "url": search_link(f"{county} planning department pre-application meeting")},
         {"item": "Aerial and street view", "where": "Google Maps",
          "url": f"https://www.google.com/maps/@?api=1&map_action=map&center={loc['lat']},{loc['lon']}&zoom=18&basemap=satellite"},
+        {"item": "Property tax rate and bill", "where": "County treasurer / tax office",
+         "url": search_link(f"{county} real estate tax lookup")},
+        {"item": "HOA and subdivision covenants", "where": "Recorded plat / county land records",
+         "url": search_link(f"{county} subdivision plat covenants search")},
+        {"item": "Zoning overlay districts", "where": "County zoning map",
+         "url": search_link(f"{county} zoning overlay districts map")},
+        {"item": "Pending rezonings and development nearby", "where": "County planning application portal",
+         "url": search_link(f"{county} planning development applications map")},
+        {"item": "Building permits and code cases", "where": "County permit portal",
+         "url": search_link(f"{county} building permit search by address")},
+        {"item": "Public or private road", "where": "State DOT / county road inventory",
+         "url": search_link(f"{loc['state']} DOT state maintained roads map")},
+        {"item": "Electric and gas providers", "where": "State utility commission service territory maps",
+         "url": search_link(f"{loc['state']} electric utility service territory map")},
+        {"item": "Critical habitat", "where": "USFWS critical habitat mapper", "url": "https://ecos.fws.gov/ecp/report/table/critical-habitat.html"},
+        {"item": "Conservation easements and protected land", "where": "USGS PAD-US / state easement map",
+         "url": "https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-download"},
+        {"item": "Pipelines", "where": "PHMSA National Pipeline Mapping System", "url": "https://pvnpms.phmsa.dot.gov/PublicViewer/"},
+        {"item": "Natural hazard risk", "where": "FEMA National Risk Index (in FEMA RAPT)", "url": "https://www.fema.gov/emergency-managers/practitioners/resilience-analysis-and-planning-tool"},
+        {"item": "Radon zone", "where": "EPA radon zones", "url": "https://www.epa.gov/radon/epa-map-radon-zones"},
+        {"item": "Wildfire risk", "where": "USFS Wildfire Risk to Communities", "url": "https://wildfirerisk.org/"},
+        {"item": "Airport noise and overlay zones", "where": "County zoning / airport noise maps",
+         "url": search_link(f"{county} airport noise overlay zone map")},
+        {"item": "Assigned public schools", "where": "School district boundary locator",
+         "url": search_link(f"{county} public schools boundary locator")},
     ]
 
 
@@ -573,7 +618,7 @@ def build_report(cfg: dict, query: str | None, lat: float | None, lon: float | N
                 results[k] = fut.result()
             except Exception as e:  # one failed source must not sink the report
                 results[k] = failed(e)
-    ordered = {k: {"title": CHECKS[k][0], **results[k]} for k in wanted}
+    ordered = {k: {"title": CHECKS[k][0], **results[k], "source": SOURCES[k]} for k in wanted}
     counts = {s: sum(1 for r in ordered.values() if r["status"] == s) for s in (RED, YELLOW, GREEN, GREY)}
     if counts[RED]:
         verdict = (f"{counts[RED]} serious issue(s) found. Resolve them before you make an offer, or make the "
@@ -585,7 +630,7 @@ def build_report(cfg: dict, query: str | None, lat: float | None, lon: float | N
     return {
         "tool": f"land-scout {VERSION}",
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "location": loc, "verdict": verdict, "counts": counts, "checks": ordered,
+        "location": loc, "location_source": SOURCES["location"], "verdict": verdict, "counts": counts, "checks": ordered,
         "manual_checks": manual_links(loc),
         "disclaimer": "Screening from national datasets only. Not a survey, title search, perc test, wetland "
                       "delineation, environmental assessment or zoning determination.",
@@ -616,7 +661,7 @@ def to_markdown(rep: dict) -> str:
     lines += ["", "## Details", ""]
     for r in rep["checks"].values():
         lines += [f"### {ICON[r['status']]} {r['title']}", "", r["summary"], ""]
-        extra = {k: v for k, v in r.items() if k not in ("status", "summary", "title") and v not in (None, [], {})}
+        extra = {k: v for k, v in r.items() if k not in ("status", "summary", "title", "source") and v not in (None, [], {})}
         for k, v in extra.items():
             label = k.replace("_", " ")
             if isinstance(v, list) and v and isinstance(v[0], dict):
@@ -628,6 +673,8 @@ def to_markdown(rep: dict) -> str:
                     lines.append(f"  - ...and {len(v) - 10} more")
             else:
                 lines.append(f"- **{label}:** {v}")
+        if r.get("source"):
+            lines.append(f"- **source:** [{r['source']['title']}]({r['source']['url']})")
         lines.append("")
     lines += ["## Still to check (not in national data)", "", "| Item | Where | Link |", "|---|---|---|"]
     for m in rep["manual_checks"]:
@@ -637,6 +684,227 @@ def to_markdown(rep: dict) -> str:
               "USDA NRCS Soil Data Access; USGS 3DEP Elevation Point Query Service; EPA Superfund NPL sites; "
               "EPA ECHO.", "", f"*{rep['disclaimer']}*", ""]
     return "\n".join(lines)
+
+
+FOLLOWUP_STATUSES = ("confirmed", "likely", "unknown", "not applicable")
+
+
+def _safe_url(u) -> bool:
+    try:
+        p = urllib.parse.urlparse(str(u))
+    except ValueError:
+        return False
+    return p.scheme in ("http", "https") and bool(p.netloc)
+
+
+def _check_sources(srcs, where: str, errors: list[str], required: bool) -> None:
+    if srcs in (None, []):
+        if required:
+            errors.append(f"{where}: needs at least one source")
+        return
+    if not isinstance(srcs, list):
+        errors.append(f"{where}: 'sources' must be a list")
+        return
+    for i, s in enumerate(srcs, 1):
+        if not isinstance(s, dict) or not str(s.get("title", "")).strip():
+            errors.append(f"{where}, source {i}: needs a 'title'")
+        elif not _safe_url(s.get("url")):
+            errors.append(f"{where}, source {i}: 'url' must be a full http(s) link")
+
+
+def validate_followup(fu) -> list[str]:
+    """Every finding in the agent's follow-up must cite a source, or say what was tried."""
+    errors: list[str] = []
+    if not isinstance(fu, dict):
+        return ["follow-up file must be a JSON object"]
+    parcel = fu.get("parcel")
+    if parcel is not None:
+        if not isinstance(parcel, dict):
+            errors.append("parcel: must be an object")
+        else:
+            _check_sources(parcel.get("sources"), "parcel", errors, required=True)
+    for i, k in enumerate(fu.get("key_findings") or [], 1):
+        if not isinstance(k, dict) or not str(k.get("text", "")).strip():
+            errors.append(f"key finding {i}: needs 'text'")
+            continue
+        _check_sources(k.get("sources"), f"key finding {i}", errors, required=True)
+    sections = fu.get("sections") or []
+    if not isinstance(sections, list):
+        errors.append("sections: must be a list")
+        sections = []
+    for si, sec in enumerate(sections, 1):
+        if not isinstance(sec, dict) or not str(sec.get("title", "")).strip():
+            errors.append(f"section {si}: needs a 'title'")
+            continue
+        for ii, it in enumerate(sec.get("items") or [], 1):
+            where = f"{sec['title']} / item {ii}"
+            if not isinstance(it, dict) or not str(it.get("item", "")).strip():
+                errors.append(f"{where}: needs an 'item' name")
+                continue
+            where = f"{sec['title']} / {it['item']}"
+            st = str(it.get("status", "")).lower()
+            if st not in FOLLOWUP_STATUSES:
+                errors.append(f"{where}: 'status' must be one of {', '.join(FOLLOWUP_STATUSES)}")
+            if not str(it.get("finding", "")).strip():
+                errors.append(f"{where}: needs a 'finding' (for 'not applicable', the reason)")
+            if st in ("confirmed", "likely"):
+                _check_sources(it.get("sources"), where, errors, required=True)
+            elif st == "unknown":
+                _check_sources(it.get("sources"), where, errors, required=False)
+                if not it.get("sources") and not str(it.get("tried", "")).strip():
+                    errors.append(f"{where}: unknown items need 'tried' (what you searched) or a source link")
+            else:
+                _check_sources(it.get("sources"), where, errors, required=False)
+    for i, n in enumerate(fu.get("next_steps") or [], 1):
+        if not isinstance(n, dict) or not str(n.get("text", "")).strip():
+            errors.append(f"next step {i}: needs 'text'")
+        else:
+            _check_sources(n.get("sources"), f"next step {i}", errors, required=False)
+    return errors
+
+
+class _Refs:
+    """Numbered reference list; the same URL always gets the same number."""
+
+    def __init__(self):
+        self.items: list[dict] = []
+        self.by_url: dict[str, int] = {}
+
+    def add(self, src: dict) -> int:
+        url = str(src["url"])
+        if url not in self.by_url:
+            self.items.append(src)
+            self.by_url[url] = len(self.items)
+        return self.by_url[url]
+
+    def cite(self, srcs) -> str:
+        nums = [self.add(s) for s in (srcs or []) if isinstance(s, dict) and _safe_url(s.get("url"))]
+        return "".join(f'<sup class="cite"><a href="#ref-{n}">[{n}]</a></sup>' for n in nums)
+
+
+HTML_CSS = """
+body{font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1f2328;line-height:1.5}
+h1{font-size:1.6rem;margin-bottom:.2rem}h2{border-bottom:1px solid #d0d7de;padding-bottom:.3rem;margin-top:2rem}
+.meta{color:#59636e;font-size:.9rem}.verdict{font-size:1.1rem;font-weight:600;padding:.8rem 1rem;border-radius:6px;background:#f6f8fa;border-left:5px solid #59636e}
+.verdict.red{border-color:#cf222e}.verdict.yellow{border-color:#bf8700}.verdict.green{border-color:#1a7f37}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d0d7de;padding:.4rem .6rem;text-align:left;vertical-align:top}th{background:#f6f8fa}
+.badge{display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.8rem;font-weight:600;color:#fff;white-space:nowrap}
+.red .badge,.badge.red{background:#cf222e}.badge.yellow{background:#bf8700}.badge.green{background:#1a7f37}.badge.unknown{background:#6e7781}
+.badge.confirmed{background:#1a7f37}.badge.likely{background:#0969da}.badge.not-applicable{background:#8c959f}
+.cite a{text-decoration:none}.note{background:#fff8c5;border:1px solid #d4a72c;padding:.6rem .9rem;border-radius:6px}
+details{margin:.3rem 0}ol.refs li{margin:.2rem 0;word-break:break-word}.small{font-size:.85rem;color:#59636e}
+@media print{a{color:inherit}details{display:block}}
+"""
+
+
+def _e(v) -> str:
+    return html.escape(str(v), quote=True)
+
+
+def _detail_html(v) -> str:
+    if isinstance(v, list) and v and isinstance(v[0], dict):
+        rows = "".join("<li>" + _e(", ".join(f"{ik.replace('_', ' ')}: {iv}" for ik, iv in item.items()
+                                                if iv not in (None, "", []))) + "</li>" for item in v[:10])
+        more = f"<li>...and {len(v) - 10} more</li>" if len(v) > 10 else ""
+        return f"<ul>{rows}{more}</ul>"
+    if isinstance(v, (list, dict)):
+        return _e(json.dumps(v, ensure_ascii=False))
+    return _e(v)
+
+
+def to_html(rep: dict, fu: dict | None = None) -> str:
+    refs = _Refs()
+    loc = rep["location"]
+    fu = fu or {}
+    parcel = fu.get("parcel") or {}
+    name = (parcel.get("site_address") or loc.get("matched_address") or loc.get("input")
+            or f"{loc['lat']}, {loc['lon']}")
+    counts = rep.get("counts", {})
+    vclass = RED if counts.get(RED) else YELLOW if counts.get(YELLOW) else GREEN
+    loc_src = rep.get("location_source") or SOURCES["location"]
+    out = [
+        "<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>Land screening: {_e(name)}</title><style>{HTML_CSS}</style></head><body>",
+        f"<h1>Land screening: {_e(name)}</h1>",
+        f'<p class="meta">{_e(rep["tool"])}, data pulled {_e(rep["generated"])}'
+        + (f", follow-up researched {_e(fu['researched'])}" if fu.get("researched") else "") + "</p>",
+        f'<p class="verdict {vclass}">{_e(rep["verdict"])}</p>',
+    ]
+    if parcel.get("note"):
+        out.append(f'<p class="note">{_e(parcel["note"])}{refs.cite(parcel.get("sources"))}</p>')
+
+    out += ["<h2>Location</h2>", "<table>"]
+    if parcel:
+        for key, label in (("parcel_id", "Parcel ID"), ("site_address", "Site address"), ("owner", "Owner of record"),
+                           ("acreage", "Acreage"), ("land_use", "Recorded land use")):
+            if parcel.get(key) not in (None, ""):
+                out.append(f"<tr><th>{label}</th><td>{_e(parcel[key])}{refs.cite(parcel.get('sources'))}</td></tr>")
+    maps = f"https://www.google.com/maps?q={loc['lat']},{loc['lon']}"
+    out.append(f'<tr><th>Point checked</th><td>{_e(loc["lat"])}, {_e(loc["lon"])} '
+               f'(<a href="{_e(maps)}">map</a>){refs.cite([loc_src])}</td></tr>')
+    out.append(f"<tr><th>County</th><td>{_e(loc['county'])}, {_e(loc['state'])} (FIPS {_e(loc['county_fips'])})"
+               f"{refs.cite([loc_src])}</td></tr>")
+    for key, label in (("place", "Place"), ("county_subdivision", "County subdivision"), ("tract", "Census tract")):
+        if loc.get(key):
+            out.append(f"<tr><th>{label}</th><td>{_e(loc[key])}{refs.cite([loc_src])}</td></tr>")
+    out.append("</table>")
+
+    if fu.get("key_findings"):
+        out.append("<h2>Key findings</h2><ul>")
+        for k in fu["key_findings"]:
+            out.append(f"<li>{_e(k['text'])}{refs.cite(k.get('sources'))}</li>")
+        out.append("</ul>")
+
+    out += ["<h2>National data checks</h2>", "<table><tr><th>Result</th><th>Check</th><th>Finding</th><th>Source</th></tr>"]
+    for r in rep["checks"].values():
+        src = r.get("source")
+        out.append(f'<tr><td><span class="badge {_e(r["status"])}">{_e(r["status"])}</span></td>'
+                   f"<td>{_e(r['title'])}</td><td>{_e(r['summary'])}</td>"
+                   f"<td>{refs.cite([src]) if src else ''}</td></tr>")
+    out.append("</table>")
+    for r in rep["checks"].values():
+        extra = {k: v for k, v in r.items() if k not in ("status", "summary", "title", "source") and v not in (None, [], {})}
+        if not extra:
+            continue
+        out.append(f"<details><summary>{_e(r['title'])}: details</summary><ul>")
+        for k, v in extra.items():
+            out.append(f"<li><b>{_e(k.replace('_', ' '))}:</b> {_detail_html(v)}</li>")
+        if r.get("source"):
+            out.append(f'<li><b>queried service:</b> <code>{_e(r["source"]["endpoint"])}</code></li>')
+        out.append("</ul></details>")
+
+    for sec in fu.get("sections") or []:
+        out += [f"<h2>{_e(sec['title'])}</h2>", "<table><tr><th>Item</th><th>Status</th><th>Finding</th></tr>"]
+        for it in sec.get("items") or []:
+            st = str(it.get("status", "unknown")).lower()
+            body = _e(it.get("finding", ""))
+            if it.get("tried"):
+                body += f'<br><span class="small">Tried: {_e(it["tried"])}</span>'
+            out.append(f"<tr><td>{_e(it['item'])}</td>"
+                       f'<td><span class="badge {_e(st.replace(" ", "-"))}">{_e(st)}</span></td>'
+                       f"<td>{body}{refs.cite(it.get('sources'))}</td></tr>")
+        out.append("</table>")
+
+    if fu.get("next_steps"):
+        out.append("<h2>Next steps</h2><ol>")
+        for n in fu["next_steps"]:
+            out.append(f"<li>{_e(n['text'])}{refs.cite(n.get('sources'))}</li>")
+        out.append("</ol>")
+
+    out += ["<h2>Links for items not covered above</h2>", "<table><tr><th>Item</th><th>Where</th></tr>"]
+    for m in rep.get("manual_checks") or []:
+        out.append(f'<tr><td>{_e(m["item"])}</td><td><a href="{_e(m["url"])}">{_e(m["where"])}</a></td></tr>')
+    out.append("</table>")
+
+    out.append('<h2>Sources</h2><ol class="refs">')
+    for i, s in enumerate(refs.items, 1):
+        extra = " ".join(x for x in (f"({_e(s['date'])})" if s.get("date") else "",
+                                     f"accessed {_e(s['accessed'])}" if s.get("accessed") else "") if x)
+        out.append(f'<li id="ref-{i}"><a href="{_e(s["url"])}">{_e(s["title"])}</a> {extra}'
+                   f'<br><span class="small">{_e(s["url"])}</span></li>')
+    out += ["</ol>", f'<p class="small"><i>{_e(rep["disclaimer"])}</i></p>', "</body></html>", ""]
+    return "\n".join(out)
 
 
 def slug(text: str) -> str:
@@ -663,10 +931,45 @@ def cmd_report(cfg, args, *_):
         p = folder / f"land-{base}-{stamp}.json"
         p.write_text(json.dumps(rep, indent=2, ensure_ascii=False), encoding="utf-8")
         files["json"] = str(p)
+    if "html" in formats:
+        p = folder / f"land-{base}-{stamp}.html"
+        p.write_text(to_html(rep), encoding="utf-8")
+        files["html"] = str(p)
     if args.print:
         print(to_markdown(rep))
     return {"ok": True, "files": files, "location": loc, "verdict": rep["verdict"], "counts": rep["counts"],
             "checks": {k: {"status": v["status"], "summary": v["summary"]} for k, v in rep["checks"].items()}}
+
+
+def _read_json(path: str, what: str):
+    p = Path(path).expanduser()
+    if not p.is_file():
+        raise ScoutError(f"{what} not found: {p}")
+    try:
+        return json.loads(p.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as e:
+        raise ScoutError(f"{what} is not valid JSON ({p}): {e}")
+
+
+def cmd_html(cfg, args, *_):
+    rep_path = Path(args.report).expanduser().resolve()
+    rep = _read_json(str(rep_path), "report JSON")
+    if not isinstance(rep, dict) or "checks" not in rep or "location" not in rep:
+        raise ScoutError(f"{rep_path} is not a land_scout report JSON (run `report --format json` first)")
+    for k, r in rep["checks"].items():   # reports written before sources were recorded
+        r.setdefault("source", SOURCES.get(k))
+    fu = None
+    if args.followup:
+        fu = _read_json(args.followup, "follow-up JSON")
+        errors = validate_followup(fu)
+        if errors:
+            return {"ok": False, "error": "follow-up has findings without sources or with missing fields; fix them and re-run",
+                    "problems": errors}
+    out = Path(args.out).expanduser().resolve() if args.out else rep_path.with_suffix(".html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(to_html(rep, fu), encoding="utf-8")
+    n_items = sum(len(s.get("items") or []) for s in (fu or {}).get("sections") or [])
+    return {"ok": True, "files": {"html": str(out)}, "followup_items": n_items}
 
 
 def cmd_doctor(cfg, args, cfg_path, cfg_exists):
@@ -726,10 +1029,16 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--lat", type=float)
     r.add_argument("--lon", type=float)
     r.add_argument("--only", nargs="+", choices=list(CHECKS), help="run only these checks")
-    r.add_argument("--format", nargs="+", choices=["md", "json"], help="report files to write (default from config)")
+    r.add_argument("--format", nargs="+", choices=["md", "json", "html"], help="report files to write (default from config)")
     r.add_argument("--output-dir", help="where to write the report (default from config, else current folder)")
     r.add_argument("--print", action="store_true", help="also print the Markdown report")
     r.set_defaults(fn=cmd_report)
+
+    h = sub.add_parser("html", help="build the final HTML report from a report JSON plus the agent's follow-up JSON")
+    h.add_argument("report", help="report .json written by `report`")
+    h.add_argument("--followup", help="follow-up research JSON; every finding must cite a source")
+    h.add_argument("--out", help="output .html path (default: next to the report JSON)")
+    h.set_defaults(fn=cmd_html)
 
     d = sub.add_parser("doctor", help="check that every data service is reachable")
     d.set_defaults(fn=cmd_doctor)
